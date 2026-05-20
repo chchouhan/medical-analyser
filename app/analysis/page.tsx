@@ -35,6 +35,12 @@ interface SpeechRecognitionEventLike {
   }>;
 }
 
+type TtsResponse = {
+  audio_base64?: string;
+  error?: string;
+};
+
+
 const SUPPORTED_LANGUAGES_STORAGE_KEY = "supported_languages_cache";
 const PREFERRED_LANGUAGE_STORAGE_KEY = "preferred_language";
 const ANALYSIS_CHAT_MESSAGES_STORAGE_KEY = "analysis_chat_messages";
@@ -287,6 +293,13 @@ const stripMarkdownForSpeech = (markdown: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
+const getSpeechLanguageCode = (
+  languages: SupportedLanguage[],
+  languageCode: string,
+) =>
+  languages.find((language) => language.code === languageCode)?.speech_code ??
+  "en-US";
+
 export default function AnalysisPage() {
   const router = useRouter();
   const [streamChunks, setStreamChunks] = useState<string[]>(() => {
@@ -408,6 +421,7 @@ export default function AnalysisPage() {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const chatContainerRef = useRef<HTMLDivElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const speechUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const liveSpeechTextRef = useRef("");
   const followupAbortRef = useRef<AbortController | null>(null);
@@ -543,6 +557,8 @@ export default function AnalysisPage() {
     return () => {
       followupAbortRef.current?.abort();
       followupAbortRef.current = null;
+      window.speechSynthesis.cancel();
+      speechUtteranceRef.current = null;
     };
   }, []);
 
@@ -670,6 +686,10 @@ export default function AnalysisPage() {
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      speechUtteranceRef.current = null;
     }
     setAudioUrl("");
     setIsPlayingAudio(false);
@@ -838,6 +858,42 @@ export default function AnalysisPage() {
     setActiveAssistantMessageId("");
   };
 
+  const playAudioInBrowser = useCallback(async () => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      throw new Error("Browser speech is not supported in this browser.");
+    }
+
+    window.speechSynthesis.cancel();
+    speechUtteranceRef.current = null;
+
+    const utterance = new SpeechSynthesisUtterance(
+      stripMarkdownForSpeech(markdownContent),
+    );
+    utterance.lang = getSpeechLanguageCode(languages, analysisLanguage);
+    utterance.rate = 0.95;
+    utterance.onend = () => {
+      speechUtteranceRef.current = null;
+      setIsPlayingAudio(false);
+    };
+    utterance.onerror = () => {
+      speechUtteranceRef.current = null;
+      setIsPlayingAudio(false);
+      setAudioError("Audio playback failed in this browser.");
+    };
+
+    const matchingVoice = window.speechSynthesis
+      .getVoices()
+      .find((voice) => voice.lang.toLowerCase() === utterance.lang.toLowerCase());
+    if (matchingVoice) {
+      utterance.voice = matchingVoice;
+    }
+
+    speechUtteranceRef.current = utterance;
+    window.speechSynthesis.speak(utterance);
+    setAudioUrl("browser-speech");
+    setIsPlayingAudio(true);
+  }, [analysisLanguage, languages, markdownContent]);
+
   const playAudio = async () => {
     if (!isStreamComplete || !markdownContent.trim()) return;
     try {
@@ -846,7 +902,7 @@ export default function AnalysisPage() {
       if (!audioRef.current || !audioUrl) {
         setIsGeneratingAudio(true);
 
-        const response = await fetch("/api/tts", {
+        const response = await fetch("http://34.14.194.132:3000/api/tts", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
@@ -855,10 +911,13 @@ export default function AnalysisPage() {
           }),
         });
         if (!response.ok) {
-          throw new Error("TTS request failed");
+          const errorBody = (await response.json().catch(() => null)) as
+            | TtsResponse
+            | null;
+          throw new Error(errorBody?.error || "TTS request failed");
         }
 
-        const data = (await response.json()) as { audio_base64?: string };
+        const data = (await response.json()) as TtsResponse;
         if (!data.audio_base64) throw new Error("Missing audio_base64");
 
         const nextAudioUrl = data.audio_base64.startsWith("data:")
@@ -868,21 +927,38 @@ export default function AnalysisPage() {
         const audio = new Audio(nextAudioUrl);
         audio.onended = () => setIsPlayingAudio(false);
         audioRef.current = audio;
+        speechUtteranceRef.current = null;
         setAudioUrl(nextAudioUrl);
       }
 
       await audioRef.current.play();
       setIsPlayingAudio(true);
-    } catch {
-      setAudioError("Unable to generate/play audio.");
+    } catch (error) {
+      try {
+        await playAudioInBrowser();
+        const message =
+          error instanceof Error ? error.message : "Unknown TTS error";
+        setAudioError(`Server TTS unavailable, using browser voice instead. ${message}`);
+      } catch (fallbackError) {
+        setAudioError(
+          fallbackError instanceof Error
+            ? fallbackError.message
+            : "Unable to generate/play audio.",
+        );
+      }
     } finally {
       setIsGeneratingAudio(false);
     }
   };
 
   const pauseAudio = () => {
-    if (!audioRef.current) return;
-    audioRef.current.pause();
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      speechUtteranceRef.current = null;
+    }
     setIsPlayingAudio(false);
   };
 
@@ -912,6 +988,10 @@ export default function AnalysisPage() {
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      speechUtteranceRef.current = null;
     }
     setAudioUrl("");
     setIsPlayingAudio(false);
@@ -1033,6 +1113,10 @@ export default function AnalysisPage() {
       audioRef.current.pause();
       audioRef.current = null;
     }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      speechUtteranceRef.current = null;
+    }
     setAudioUrl("");
     setIsPlayingAudio(false);
 
@@ -1153,7 +1237,7 @@ export default function AnalysisPage() {
             <button
               type="button"
               onClick={pauseAudio}
-              disabled={!audioUrl || !isPlayingAudio}
+              disabled={!isPlayingAudio}
               className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[#ddd4cb] bg-[#f8f2eb] px-3 py-1.5 text-[#32343e] disabled:cursor-not-allowed disabled:opacity-50"
             >
               Pause

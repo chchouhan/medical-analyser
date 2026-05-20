@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
+const TTS_TIMEOUT_MS = 20_000;
 
 type TtsPayload = {
   text?: string;
@@ -24,10 +25,28 @@ export async function POST(request: Request) {
     formData.append("text", text);
     formData.append("language", language);
 
-    const response = await fetch(getTtsApiUrl(), {
-      method: "POST",
-      body: formData,
-    });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), TTS_TIMEOUT_MS);
+    let response: Response;
+
+    try {
+      response = await fetch(getTtsApiUrl(), {
+        method: "POST",
+        body: formData,
+        signal: controller.signal,
+      });
+    } catch (error) {
+      const details =
+        error instanceof Error
+          ? `${error.name}: ${error.message}`
+          : "Unknown upstream TTS error";
+      return NextResponse.json(
+        { error: `TTS upstream fetch failed: ${details}` },
+        { status: 502 },
+      );
+    } finally {
+      clearTimeout(timeout);
+    }
 
     if (!response.ok) {
       const errText = await response.text();
