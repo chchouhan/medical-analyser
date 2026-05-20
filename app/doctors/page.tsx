@@ -205,8 +205,36 @@ function DoctorsPageContent() {
 
             <div className="mt-4 space-y-3">
               {isLoadingDoctors ? (
-                <div className="rounded-2xl border border-[#ece8e4] bg-[#fbfbfb] p-6 text-[14px] text-[#4d515c]">
-                  Fetching live nearby providers...
+                <div className="space-y-3">
+                  <div className="rounded-2xl border border-[#ece8e4] bg-[#fbfbfb] p-5">
+                    <div className="flex items-center gap-3">
+                      <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#f2ddd0] border-t-[#ff7a3b]" />
+                      <div>
+                        <p className="text-[15px] font-semibold text-[#353943]">
+                          Searching nearby doctors...
+                        </p>
+                        <p className="text-[13px] text-[#7f8691]">
+                          Checking live listings around pincode {pincodeParam}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {Array.from({ length: 3 }).map((_, index) => (
+                    <div
+                      key={index}
+                      className="animate-pulse rounded-2xl border border-[#ece8e4] bg-[#fbfbfb] p-4"
+                    >
+                      <div className="h-6 w-52 rounded-full bg-[#ece7e1]" />
+                      <div className="mt-3 h-4 w-32 rounded-full bg-[#f0ebe5]" />
+                      <div className="mt-4 h-4 w-full rounded-full bg-[#f3efea]" />
+                      <div className="mt-2 h-4 w-4/5 rounded-full bg-[#f3efea]" />
+                      <div className="mt-4 flex gap-2">
+                        <div className="h-7 w-24 rounded-full bg-[#ebe6df]" />
+                        <div className="h-7 w-20 rounded-full bg-[#ebe6df]" />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               ) : doctorLoadError ? (
                 <div className="rounded-2xl border border-[#f2d9d5] bg-[#fff5f3] p-6 text-[14px] text-[#b25543]">
