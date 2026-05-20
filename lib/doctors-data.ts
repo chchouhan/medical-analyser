@@ -1,16 +1,29 @@
 export type Doctor = {
   id: string;
   name: string;
-  specialty: string;
-  gender: "male" | "female";
-  experienceYears: number;
-  patientStories: number;
-  consultationFee: number;
+  specialty:
+    | "Pulmonologist"
+    | "Cardiologist"
+    | "Neurologist"
+    | "Orthopedist"
+    | "Gastroenterologist"
+    | "General Physician";
+  gender: "male" | "female" | "unknown";
+  experienceYears: number | null;
+  patientStories: number | null;
+  consultationFee: number | null;
   city: string;
   address: string;
-  phone: string;
-  qualification: string;
-  about: string;
+  phone: string | null;
+  qualification: string | null;
+  about: string | null;
+  source: string;
+  sourceUrl: string;
+  mapUrl: string;
+  latitude: number | null;
+  longitude: number | null;
+  distanceKm: number | null;
+  pincode: string;
 };
 
 const diseaseSpecialtyKeywords: Array<{ match: string; specialty: string }> = [

@@ -15,13 +15,8 @@ export default function DoctorsPage() {
   const searchParams = useSearchParams();
   const pincodeParam = (searchParams.get("pincode") ?? "").trim();
   const isPincodeSearch = /^\d{6}$/.test(pincodeParam);
-  const [genderFilter, setGenderFilter] = useState<"male" | "female" | "all">(
-    "all",
-  );
-  const [storiesFilter, setStoriesFilter] = useState<70 | 80 | 90>(80);
-  const [experienceFilter, setExperienceFilter] = useState<5 | 10 | 15>(10);
-  const [sortBy, setSortBy] = useState<"experience" | "stories" | "name">(
-    "experience",
+  const [sortBy, setSortBy] = useState<"distance" | "name" | "specialty">(
+    "distance",
   );
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [isLoadingDoctors, setIsLoadingDoctors] = useState(false);
@@ -93,47 +88,28 @@ export default function DoctorsPage() {
     return () => controller.abort();
   }, [isPincodeSearch, pincodeParam, recommendedSpecialties]);
 
-  const filteredDoctors = useMemo(() => {
-    const filtered = doctors.filter((doctor) => {
-      if (recommendedSpecialties.length === 0) return false;
-      if (genderFilter !== "all" && doctor.gender !== genderFilter)
-        return false;
-      if (doctor.patientStories < storiesFilter) return false;
-      if (doctor.experienceYears < experienceFilter) return false;
-      if (!recommendedSpecialties.includes(doctor.specialty)) {
-        return false;
-      }
-      return true;
-    });
+  const displayDoctors = useMemo(() => {
+    const ranked = [...doctors].sort((a, b) => {
+      const preferredA = recommendedSpecialties.includes(a.specialty) ? 1 : 0;
+      const preferredB = recommendedSpecialties.includes(b.specialty) ? 1 : 0;
+      if (preferredA !== preferredB) return preferredB - preferredA;
 
-    return filtered.sort((a, b) => {
-      if (sortBy === "experience") return b.experienceYears - a.experienceYears;
-      if (sortBy === "stories") return b.patientStories - a.patientStories;
+      if (sortBy === "distance") {
+        const distanceA = a.distanceKm ?? Number.POSITIVE_INFINITY;
+        const distanceB = b.distanceKm ?? Number.POSITIVE_INFINITY;
+        if (distanceA !== distanceB) return distanceA - distanceB;
+      }
+
+      if (sortBy === "specialty") {
+        const specialtyCompare = a.specialty.localeCompare(b.specialty);
+        if (specialtyCompare !== 0) return specialtyCompare;
+      }
+
       return a.name.localeCompare(b.name);
     });
-  }, [
-    doctors,
-    experienceFilter,
-    genderFilter,
-    recommendedSpecialties,
-    sortBy,
-    storiesFilter,
-  ]);
 
-  const displayDoctors = useMemo(() => {
-    if (recommendedSpecialties.length === 0 || filteredDoctors.length >= 5) {
-      return filteredDoctors;
-    }
-
-    const existingIds = new Set(filteredDoctors.map((doctor) => doctor.id));
-    const topUp = doctors.filter((doctor) => {
-      if (!recommendedSpecialties.includes(doctor.specialty)) return false;
-      if (existingIds.has(doctor.id)) return false;
-      return true;
-    });
-
-    return [...filteredDoctors, ...topUp].slice(0, 5);
-  }, [doctors, filteredDoctors, recommendedSpecialties]);
+    return ranked;
+  }, [doctors, recommendedSpecialties, sortBy]);
 
   return (
     <div
@@ -193,7 +169,7 @@ export default function DoctorsPage() {
         ) : null}
         {isPincodeSearch ? (
           <div className="mb-3 rounded-xl border border-[#e3e6ef] bg-[#f7f9ff] px-3 py-2 text-[13px] text-[#4d5360]">
-            Searching doctors near pincode{" "}
+            Searching live doctor and clinic listings near pincode{" "}
             <span className="font-semibold text-[#2f3340]">{pincodeParam}</span>
           </div>
         ) : null}
@@ -201,89 +177,42 @@ export default function DoctorsPage() {
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <label className="relative">
             <select
-              value={genderFilter}
-              onChange={(event) =>
-                setGenderFilter(event.target.value as "male" | "female" | "all")
-              }
-              className="h-8 appearance-none rounded-xl border border-[#ddd4cb] bg-[#f8f2eb] pl-3 pr-8 text-[13px] font-medium leading-none text-[#4c4f59] outline-none"
-            >
-              <option value="all">Gender All</option>
-              <option value="male">Gender Male</option>
-              <option value="female">Gender Female</option>
-            </select>
-            <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#9a948c]">
-              ▾
-            </span>
-          </label>
-
-          <label className="relative">
-            <select
-              value={storiesFilter}
-              onChange={(event) =>
-                setStoriesFilter(Number(event.target.value) as 70 | 80 | 90)
-              }
-              className="h-8 appearance-none rounded-xl border border-[#ddd4cb] bg-[#f8f2eb] pl-3 pr-8 text-[13px] font-medium leading-none text-[#4c4f59] outline-none"
-            >
-              <option value="90">Patient Stories Above 90%</option>
-              <option value="80">Patient Stories Above 80%</option>
-              <option value="70">Patient Stories Above 70%</option>
-            </select>
-            <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#9a948c]">
-              ▾
-            </span>
-          </label>
-
-          <label className="relative">
-            <select
-              value={experienceFilter}
-              onChange={(event) =>
-                setExperienceFilter(Number(event.target.value) as 5 | 10 | 15)
-              }
-              className="h-8 appearance-none rounded-xl border border-[#ddd4cb] bg-[#f8f2eb] pl-3 pr-8 text-[13px] font-medium leading-none text-[#4c4f59] outline-none"
-            >
-              <option value="15">Experience Above 15 Years</option>
-              <option value="10">Experience Above 10 Years</option>
-              <option value="5">Experience Above 5 Years</option>
-            </select>
-            <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#9a948c]">
-              ▾
-            </span>
-          </label>
-
-          <label className="relative ml-4">
-            <select
               value={sortBy}
               onChange={(event) =>
                 setSortBy(
-                  event.target.value as "experience" | "stories" | "name",
+                  event.target.value as "distance" | "name" | "specialty",
                 )
               }
               className="h-8 appearance-none rounded-xl border border-[#ddd4cb] bg-[#f8f2eb] pl-3 pr-8 text-[13px] font-medium leading-none text-[#4c4f59] outline-none"
             >
-              <option value="experience">Sort By Experience</option>
-              <option value="stories">Sort By Patient Stories</option>
+              <option value="distance">Sort By Distance</option>
               <option value="name">Sort By Name</option>
+              <option value="specialty">Sort By Specialty</option>
             </select>
             <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#9a948c]">
               ▾
             </span>
           </label>
+
+          <div className="rounded-xl border border-[#ddd4cb] bg-[#f8f2eb] px-3 py-1.5 text-[12px] text-[#5d6270]">
+            Source: OpenStreetMap live listings
+          </div>
         </div>
 
         <div className="flex items-start gap-3">
           <section className="w-full rounded-2xl border border-[#e7e3df] bg-white p-4">
             <h1 className="text-[25px] font-semibold leading-[1.08] text-[#353943]">
-              {displayDoctors.length} Doctors available in{" "}
+              {displayDoctors.length} live listings in{" "}
               {isPincodeSearch ? `Pincode ${pincodeParam}` : "Selected Area"}
             </h1>
             <p className="mt-1 text-[14px] leading-[1.3] text-[#8a8d95]">
-              Showing specialists matched to detected diseases
+              Ranked by nearby relevance, with suggested specialties pushed higher when possible
             </p>
 
             <div className="mt-4 space-y-3">
               {isLoadingDoctors ? (
                 <div className="rounded-2xl border border-[#ece8e4] bg-[#fbfbfb] p-6 text-[14px] text-[#4d515c]">
-                  Fetching doctors from internet...
+                  Fetching live nearby providers...
                 </div>
               ) : doctorLoadError ? (
                 <div className="rounded-2xl border border-[#f2d9d5] bg-[#fff5f3] p-6 text-[14px] text-[#b25543]">
@@ -291,8 +220,8 @@ export default function DoctorsPage() {
                 </div>
               ) : displayDoctors.length === 0 ? (
                 <div className="rounded-2xl border border-[#ece8e4] bg-[#fbfbfb] p-6 text-[14px] text-[#4d515c]">
-                  No doctors match the selected filters. Try lowering filters or
-                  changing location.
+                  No live listings were found for this pincode. Try a nearby
+                  pincode or search again later.
                 </div>
               ) : (
                 displayDoctors.map((doctor) => (
@@ -308,32 +237,44 @@ export default function DoctorsPage() {
                         {doctor.specialty}
                       </p>
                       <p className="mt-2 text-[14px] leading-[1.25] text-[#575b66]">
-                        Qualification: {doctor.qualification}
+                        Address: {doctor.address}
                       </p>
-                      <p className="mt-2 text-[14px] leading-[1.25] text-[#575b66]">
-                        Medical Registration Verified • {doctor.experienceYears}{" "}
-                        Years of Experience
-                      </p>
-                      <p className="mt-1 text-[14px] leading-[1.25] text-[#575b66]">
-                        Consultation Fee: Rs. {doctor.consultationFee}
-                      </p>
-                      <p className="mt-1 text-[14px] leading-[1.25] text-[#575b66]">
-                        Phone: {doctor.phone}
-                      </p>
-                      {/* <p className="mt-2 rounded-xl bg-[#f6f4f2] px-3 py-2 text-[13px] leading-[1.35] text-[#5f646f]">
-                        {doctor.about}
-                      </p> */}
+                      {doctor.phone ? (
+                        <p className="mt-1 text-[14px] leading-[1.25] text-[#575b66]">
+                          Phone: {doctor.phone}
+                        </p>
+                      ) : null}
+                      {doctor.distanceKm !== null ? (
+                        <p className="mt-1 text-[14px] leading-[1.25] text-[#575b66]">
+                          Approx. distance: {doctor.distanceKm} km
+                        </p>
+                      ) : null}
+                      {doctor.about ? (
+                        <p className="mt-2 rounded-xl bg-[#f6f4f2] px-3 py-2 text-[13px] leading-[1.35] text-[#5f646f]">
+                          {doctor.about}
+                        </p>
+                      ) : null}
                       <div className="mt-2 inline-flex rounded-full bg-[#e6f3ea] px-3 py-1 text-[12px] font-medium leading-none text-[#2e9b5b]">
-                        {doctor.patientStories}% Good Patient Stories
+                        Live source: {doctor.source}
                       </div>
                     </div>
 
                     <div className="flex w-[160px] shrink-0 flex-col gap-2 pt-8">
+                      {doctor.phone ? (
+                        <a
+                          href={`tel:${doctor.phone.replace(/\s+/g, "")}`}
+                          className="rounded-md border border-[#ff7a3b] px-3 py-1.5 text-center text-[12px] font-medium leading-none tracking-[0.01em] text-[#ff6324]"
+                        >
+                          Call Listing
+                        </a>
+                      ) : null}
                       <a
-                        href={`tel:${doctor.phone.replace(/\s+/g, "")}`}
-                        className="rounded-md border border-[#ff7a3b] px-3 py-1.5 text-center text-[12px] font-medium leading-none tracking-[0.01em] text-[#ff6324]"
+                        href={doctor.mapUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-md border border-[#d8dce5] px-3 py-1.5 text-center text-[12px] font-medium leading-none tracking-[0.01em] text-[#465066]"
                       >
-                        Call Clinic
+                        Open in Google Maps
                       </a>
                     </div>
                   </article>
