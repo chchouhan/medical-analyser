@@ -17,6 +17,7 @@ const fallbackModels = [
   "claude-3-7-sonnet-latest",
   "claude-3-7-sonnet-20250219",
 ];
+const modelsWithoutTemperature = new Set<string>();
 
 const extractText = (content: unknown): string => {
   if (!Array.isArray(content)) return "";
@@ -30,6 +31,37 @@ const extractText = (content: unknown): string => {
 };
 
 let cachedAvailableModels: string[] | null = null;
+
+const buildClaudeRequestBody = (
+  model: string,
+  messages: ClaudeMessage[],
+  options?: { maxTokens?: number; system?: string; temperature?: number },
+  includeTemperature = true,
+) => {
+  const body: {
+    model: string;
+    max_tokens: number;
+    system?: string;
+    messages: ClaudeMessage[];
+    temperature?: number;
+  } = {
+    model,
+    max_tokens: options?.maxTokens ?? 1500,
+    system: options?.system,
+    messages,
+  };
+
+  if (includeTemperature) {
+    body.temperature = options?.temperature ?? 0.2;
+  }
+
+  return body;
+};
+
+const isDeprecatedTemperatureError = (status: number, errText: string) =>
+  status === 400 &&
+  errText.includes('"type":"invalid_request_error"') &&
+  errText.includes("`temperature` is deprecated for this model.");
 
 const fetchAvailableModels = async (apiKey: string) => {
   if (cachedAvailableModels) return cachedAvailableModels;
@@ -80,28 +112,40 @@ export const callClaude = async (
   let lastError = "Unknown Claude API error";
 
   for (const model of modelsToTry) {
-    const response = await fetch(CLAUDE_API_URL, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: options?.maxTokens ?? 1500,
-        temperature: options?.temperature ?? 0.2,
-        system: options?.system,
-        messages,
-      }),
-    });
+    const makeRequest = (includeTemperature: boolean) =>
+      fetch(CLAUDE_API_URL, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-api-key": apiKey,
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify(
+          buildClaudeRequestBody(model, messages, options, includeTemperature),
+        ),
+      });
+
+    const shouldIncludeTemperature = !modelsWithoutTemperature.has(model);
+    let response = await makeRequest(shouldIncludeTemperature);
 
     if (response.ok) {
       const data = (await response.json()) as { content?: unknown };
       return extractText(data.content);
     }
 
-    const errText = await response.text();
+    let errText = await response.text();
+    if (shouldIncludeTemperature && isDeprecatedTemperatureError(response.status, errText)) {
+      modelsWithoutTemperature.add(model);
+      response = await makeRequest(false);
+
+      if (response.ok) {
+        const data = (await response.json()) as { content?: unknown };
+        return extractText(data.content);
+      }
+
+      errText = await response.text();
+    }
+
     lastError = `Claude API failed with model ${model}: ${response.status} ${errText}`;
     const isModelNotFound =
       response.status === 404 &&
