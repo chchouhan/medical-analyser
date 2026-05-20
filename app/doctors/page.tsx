@@ -1,17 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { inferSpecialtiesFromDiseases, type Doctor } from "@/lib/doctors-data";
 
 function DoctorsPageContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const pincodeParam = (searchParams.get("pincode") ?? "").trim();
   const isPincodeSearch = /^\d{6}$/.test(pincodeParam);
   const [sortBy, setSortBy] = useState<"distance" | "name" | "specialty">(
     "distance",
   );
+  const [pincodeInput, setPincodeInput] = useState(pincodeParam);
+  const [pincodeError, setPincodeError] = useState("");
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [isLoadingDoctors, setIsLoadingDoctors] = useState(false);
   const [doctorLoadError, setDoctorLoadError] = useState("");
@@ -28,6 +31,11 @@ function DoctorsPageContent() {
     () => (diseases.length > 0 ? inferSpecialtiesFromDiseases(diseases) : []),
     [diseases],
   );
+
+  useEffect(() => {
+    setPincodeInput(pincodeParam);
+    setPincodeError("");
+  }, [pincodeParam]);
 
   useEffect(() => {
     if (!isPincodeSearch) {
@@ -105,6 +113,19 @@ function DoctorsPageContent() {
     return ranked;
   }, [doctors, recommendedSpecialties, sortBy]);
 
+  const updatePincodeSearch = () => {
+    const normalizedPincode = pincodeInput.trim();
+    if (!/^\d{6}$/.test(normalizedPincode)) {
+      setPincodeError("Please enter a valid 6-digit pincode.");
+      return;
+    }
+
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.set("pincode", normalizedPincode);
+    setPincodeError("");
+    router.push(`/doctors?${nextParams.toString()}`);
+  };
+
   return (
     <div
       className="min-h-screen bg-[#f5f5f5] text-[#2f313d]"
@@ -169,6 +190,46 @@ function DoctorsPageContent() {
         ) : null}
 
         <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#ddd4cb] bg-[#f8f2eb] px-3 py-2">
+            <label
+              htmlFor="doctor-pincode"
+              className="text-[12px] font-medium text-[#5d6270]"
+            >
+              Change pincode
+            </label>
+            <input
+              id="doctor-pincode"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={6}
+              value={pincodeInput}
+              onChange={(event) => {
+                const nextValue = event.target.value.replace(/\D/g, "").slice(0, 6);
+                setPincodeInput(nextValue);
+                if (pincodeError) {
+                  setPincodeError("");
+                }
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  updatePincodeSearch();
+                }
+              }}
+              placeholder="Enter pincode"
+              className="h-8 w-[130px] rounded-lg border border-[#d8d0c8] bg-white px-3 text-[13px] text-[#353943] outline-none"
+            />
+            <button
+              type="button"
+              onClick={updatePincodeSearch}
+              disabled={isLoadingDoctors}
+              className="h-8 rounded-lg border border-[#ff7a3b] bg-[#ff7a3b] px-3 text-[12px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Search
+            </button>
+          </div>
+
           <label className="relative">
             <select
               value={sortBy}
@@ -187,11 +248,10 @@ function DoctorsPageContent() {
               ▾
             </span>
           </label>
-
-          <div className="rounded-xl border border-[#ddd4cb] bg-[#f8f2eb] px-3 py-1.5 text-[12px] text-[#5d6270]">
-            Source: OpenStreetMap live listings
-          </div>
         </div>
+        {pincodeError ? (
+          <p className="mb-3 text-[12px] text-[#d06655]">{pincodeError}</p>
+        ) : null}
 
         <div className="flex items-start gap-3">
           <section className="w-full rounded-2xl border border-[#e7e3df] bg-white p-4">
@@ -276,9 +336,6 @@ function DoctorsPageContent() {
                           {doctor.about}
                         </p>
                       ) : null}
-                      <div className="mt-2 inline-flex rounded-full bg-[#e6f3ea] px-3 py-1 text-[12px] font-medium leading-none text-[#2e9b5b]">
-                        Live source: {doctor.source}
-                      </div>
                     </div>
 
                     <div className="flex w-[160px] shrink-0 flex-col gap-2 pt-8">
