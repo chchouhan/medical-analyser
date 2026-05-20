@@ -1,13 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Poppins } from "next/font/google";
 import { useMemo, useState } from "react";
-
-const poppins = Poppins({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
 
 type StateCode =
   | "uttar-pradesh"
@@ -327,7 +321,7 @@ export default function AdminPage() {
 
   return (
     <div
-      className={`${poppins.className} min-h-screen bg-[#f4f1ee] text-[#333640]`}
+      className="min-h-screen bg-[#f4f1ee] text-[#333640]"
     >
       <main className="mx-auto max-w-[1280px] px-10 py-6">
         <header className="mb-6 flex items-center justify-between">

@@ -1,17 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Poppins } from "next/font/google";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { inferSpecialtiesFromDiseases, type Doctor } from "@/lib/doctors-data";
 
-const poppins = Poppins({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
-
-export default function DoctorsPage() {
+function DoctorsPageContent() {
   const searchParams = useSearchParams();
   const pincodeParam = (searchParams.get("pincode") ?? "").trim();
   const isPincodeSearch = /^\d{6}$/.test(pincodeParam);
@@ -113,7 +107,7 @@ export default function DoctorsPage() {
 
   return (
     <div
-      className={`${poppins.className} min-h-screen bg-[#f5f5f5] text-[#2f313d]`}
+      className="min-h-screen bg-[#f5f5f5] text-[#2f313d]"
     >
       <header className="border-b border-[#ebe4dd] bg-[#f7f1ea]">
         <div className="mx-auto flex h-14 w-full max-w-[1280px] items-center justify-between px-5">
@@ -285,5 +279,23 @@ export default function DoctorsPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+export default function DoctorsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#f5f5f5] text-[#2f313d]">
+          <main className="mx-auto w-full max-w-[1280px] p-4">
+            <div className="rounded-2xl border border-[#ece8e4] bg-[#fbfbfb] p-6 text-[14px] text-[#4d515c]">
+              Loading doctors...
+            </div>
+          </main>
+        </div>
+      }
+    >
+      <DoctorsPageContent />
+    </Suspense>
   );
 }

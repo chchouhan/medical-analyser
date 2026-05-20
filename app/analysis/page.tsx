@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Poppins } from "next/font/google";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createId } from "@/lib/create-id";
@@ -35,11 +34,6 @@ interface SpeechRecognitionEventLike {
     0: { transcript: string };
   }>;
 }
-
-const poppins = Poppins({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
 
 const SUPPORTED_LANGUAGES_STORAGE_KEY = "supported_languages_cache";
 const PREFERRED_LANGUAGE_STORAGE_KEY = "preferred_language";
@@ -1097,7 +1091,7 @@ export default function AnalysisPage() {
 
   return (
     <div
-      className={`${poppins.className} min-h-screen bg-[#f5f5f5] text-[#2f313d]`}
+      className="min-h-screen bg-[#f5f5f5] text-[#2f313d]"
     >
       <header className="border-b border-[#ebe4dd] bg-[#f7f1ea]">
         <div className="mx-auto flex h-14 w-full max-w-[1280px] items-center justify-between px-5">

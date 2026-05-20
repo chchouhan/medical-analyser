@@ -276,13 +276,22 @@ const normalizeDoctor = (
   const lat = element.lat ?? element.center?.lat;
   const lon = element.lon ?? element.center?.lon;
 
-  if (!name || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+  if (
+    !name ||
+    typeof lat !== "number" ||
+    typeof lon !== "number" ||
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lon)
+  ) {
     return null;
   }
 
+  const latitude = lat;
+  const longitude = lon;
+
   const specialty = inferSpecialty(tags, preferredSpecialties);
   const distanceKm = roundDistance(
-    haversineDistanceKm(origin.lat, origin.lon, lat, lon),
+    haversineDistanceKm(origin.lat, origin.lon, latitude, longitude),
   );
   const phone = tags["contact:phone"]?.trim() || tags.phone?.trim() || null;
   const address = buildAddress(tags, fallbackCity);
@@ -308,9 +317,9 @@ const normalizeDoctor = (
     about,
     source: "OpenStreetMap",
     sourceUrl: buildSourceUrl(element.type, element.id),
-    mapUrl: buildGoogleMapsUrl(lat, lon, `${name}, ${address}`),
-    latitude: lat,
-    longitude: lon,
+    mapUrl: buildGoogleMapsUrl(latitude, longitude, `${name}, ${address}`),
+    latitude,
+    longitude,
     distanceKm,
     pincode,
   };
