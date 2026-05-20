@@ -1,0 +1,53 @@
+import { NextResponse } from "next/server";
+
+export const runtime = "nodejs";
+
+type TtsPayload = {
+  text?: string;
+  language?: string;
+};
+
+const getTtsApiUrl = () =>
+  process.env.TTS_API_URL ?? "http://35.200.168.66:8000/api/text-to-speech";
+
+export async function POST(request: Request) {
+  try {
+    const body = (await request.json()) as TtsPayload;
+    const text = body.text?.trim() ?? "";
+    const language = body.language?.trim() ?? "english";
+
+    if (!text) {
+      return NextResponse.json({ error: "text is required." }, { status: 400 });
+    }
+
+    const formData = new FormData();
+    formData.append("text", text);
+    formData.append("language", language);
+
+    const response = await fetch(getTtsApiUrl(), {
+      method: "POST",
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const errText = await response.text();
+      return NextResponse.json(
+        { error: `TTS API request failed: ${response.status} ${errText}` },
+        { status: 502 },
+      );
+    }
+
+    const data = (await response.json()) as { audio_base64?: string };
+    if (!data.audio_base64) {
+      return NextResponse.json(
+        { error: "TTS response missing audio_base64." },
+        { status: 502 },
+      );
+    }
+
+    return NextResponse.json({ audio_base64: data.audio_base64 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
