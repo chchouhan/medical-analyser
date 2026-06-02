@@ -9,7 +9,7 @@ type TtsPayload = {
 };
 
 const getTtsApiUrl = () =>
-  process.env.TTS_API_URL ?? "http://34.14.194.132:8000/api/text-to-speech";
+  process.env.TTS_API_URL ?? "http://34.14.137.249:8000/api/text-to-speech";
 
 export async function POST(request: Request) {
   try {
